@@ -44,6 +44,19 @@ input.plain{border-color:transparent;background:transparent;padding:2px 0;min-he
 input.plain::-webkit-outer-spin-button,input.plain::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .warn{border:1px solid var(--neg);border-radius:10px;padding:10px 12px;margin:10px 0 16px;font-size:14px;line-height:1.5}
 .warnbtn{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+/* Eigene Uhrzeit-Auswahl mit OK-Knopf – nur am PC (Maus). Am Handy bleibt die Auswahl des Telefons, die hat eigene Knöpfe. */
+.tpick{position:relative}
+.tpick .tbtn{display:none;position:absolute;right:4px;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:8px;place-items:center;color:var(--mut)}
+.tpick .tbtn:hover{color:var(--txt);background:var(--surface2)}
+@media (pointer:fine){.tpick .tbtn{display:grid}.tpick input[type=time]{padding-right:42px}.tpick input[type=time]::-webkit-calendar-picker-indicator{display:none}}
+.tpop{position:absolute;z-index:20;top:calc(100% + 4px);left:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.35);padding:8px;display:flex;flex-direction:column;gap:8px}
+.tpop.right{left:auto;right:0}
+.tcols{display:flex;gap:6px}
+.tcol{height:210px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;width:58px;scrollbar-width:thin}
+.tcol button{padding:6px 0;border-radius:8px;font-variant-numeric:tabular-nums;font-size:15px;flex:none}
+.tcol button:hover{background:var(--surface2)}
+.tcol button.on{background:var(--acc);color:#fff;font-weight:700}
+.tpop .tacts{display:flex;justify-content:flex-end;gap:6px}
 .chk{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:500;color:var(--txt);margin:0;padding:7px 0;cursor:pointer}
 .chk input{width:20px;min-height:20px;height:20px;padding:0;flex:none;accent-color:var(--acc)}
 .chk .muted{margin-left:auto;font-size:13px}
@@ -1100,14 +1113,41 @@ function editEntry(e){
     rec.onerror=ev=>{micOn=false;if(ev.error!=='aborted')toast(ev.error==='not-allowed'||ev.error==='service-not-allowed'?'Mikrofon ist für diese Seite nicht erlaubt':ev.error==='no-speech'?'Nichts gehört – Aufnahme beendet':ev.error==='network'?'Spracherkennung braucht Internet':'Spracherkennung: '+ev.error)};
     rec.onend=()=>{rec=null;if(micOn&&D.open){try{micStart()}catch(x){micOn=false}}micShow()};
     rec.start()};
+  // Uhrzeit-Auswahl (PC): Stunden- und Minutenspalte, Übernahme erst mit „OK“. Klick daneben schließt nur die Auswahl,
+  // ohne etwas anderes im Fenster auszulösen. Enter = OK, Esc = Abbrechen.
+  const CLOCK='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+  let tpEl=null, tpSwallow=false;
+  const tpClose=()=>{if(tpEl){tpEl.remove();tpEl=null}};
+  const tpOpen=id=>{tpClose(); const inp=F.querySelector('#'+id); if(!inp) return;
+    let [h,m]=(inp.value||'08:00').split(':').map(Number); if(isNaN(h))h=8; if(isNaN(m))m=0;
+    const mins=[...new Set([...Array(12)].map((_,i)=>i*5).concat([m]))].sort((a,b)=>a-b);
+    const pop=document.createElement('div'); pop.className='tpop'; pop.setAttribute('role','dialog'); pop.setAttribute('aria-label','Uhrzeit wählen');
+    pop.innerHTML=`<div class="tcols"><div class="tcol" data-c="h" aria-label="Stunde">${[...Array(24)].map((_,i)=>`<button type="button" data-v="${i}">${pad(i)}</button>`).join('')}</div>
+      <div class="tcol" data-c="m" aria-label="Minute">${mins.map(i=>`<button type="button" data-v="${i}">${pad(i)}</button>`).join('')}</div></div>
+      <div class="tacts"><button type="button" class="btn small" data-a="x">Abbrechen</button><button type="button" class="btn small pri" data-a="ok">OK</button></div>`;
+    const mark=()=>{pop.querySelectorAll('[data-c="h"] button').forEach(b=>b.classList.toggle('on',+b.dataset.v===h));pop.querySelectorAll('[data-c="m"] button').forEach(b=>b.classList.toggle('on',+b.dataset.v===m))};
+    pop.querySelectorAll('[data-c="h"] button').forEach(b=>b.onclick=()=>{h=+b.dataset.v;mark()});
+    pop.querySelectorAll('[data-c="m"] button').forEach(b=>b.onclick=()=>{m=+b.dataset.v;mark()});
+    const ok=()=>{inp.value=pad(h)+':'+pad(m);tpClose();inp.dispatchEvent(new Event('input',{bubbles:true}));inp.focus()};
+    pop.querySelector('[data-a="ok"]').onclick=ok; pop.querySelector('[data-a="x"]').onclick=()=>{tpClose();inp.focus()};
+    pop.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();ev.stopPropagation();ok()} else if(ev.key==='Escape'){ev.preventDefault();ev.stopPropagation();tpClose();inp.focus()}});
+    inp.parentNode.appendChild(pop); tpEl=pop;
+    const r=inp.getBoundingClientRect(), dr=F.getBoundingClientRect(); if(r.left+pop.offsetWidth>dr.right-8) pop.classList.add('right');
+    mark(); pop.querySelectorAll('.tcol').forEach(c=>{const on=c.querySelector('.on'); if(on) c.scrollTop=on.offsetTop-c.clientHeight/2+on.offsetHeight/2});
+    pop.querySelector('[data-a="ok"]').focus()};
+  // Klick außerhalb der offenen Auswahl: nur schließen, den Klick selbst verschlucken
+  const tpAc=new AbortController();
+  D.addEventListener('pointerdown',ev=>{if(tpEl&&!tpEl.contains(ev.target)&&!ev.target.closest('.tbtn')){tpClose();tpSwallow=true;ev.preventDefault();ev.stopPropagation()}},{capture:true,signal:tpAc.signal});
+  D.addEventListener('click',ev=>{if(tpSwallow){tpSwallow=false;ev.preventDefault();ev.stopPropagation()}},{capture:true,signal:tpAc.signal});
+  D.addEventListener('close',()=>{tpClose();tpAc.abort()},{once:true});
   const draw=()=>{
-    micStop();
+    micStop(); tpClose();
     const work=e.type==='Arbeit';
     F.innerHTML=`<h2>${isNew?'Neuer Eintrag':'Eintrag bearbeiten'}</h2>
     <div class="seg">${['Arbeit','Urlaub','Krankheit'].map(t=>`<button type="button" data-t="${t}" class="${e.type===t?'on':''}">${t}</button>`).join('')}</div>
     <div class="grid ${!work&&isNew?'g2':''}"><div><label for="f_date">${work||!isNew?'Datum':'Von'}</label><input type="date" id="f_date" value="${e.date}" required></div>
      ${!work&&isNew?`<div><label for="f_to">Bis</label><input type="date" id="f_to" value="${e._to||e.date}"></div>`:''}</div>
-    ${work?`<div class="grid g3"><div><label for="f_start">Beginn</label><input type="time" id="f_start" value="${e.start}" required></div><div><label for="f_end">Ende</label><input type="time" id="f_end" value="${e.end}" required></div><div><label for="f_pause">Pause (Min.)</label><input type="number" inputmode="numeric" id="f_pause" min="0" step="5" value="${e.pause||0}"></div></div>`
+    ${work?`<div class="grid g3"><div><label for="f_start">Beginn</label><div class="tpick"><input type="time" id="f_start" value="${e.start}" required><button type="button" class="tbtn" data-tp="f_start" aria-label="Uhrzeit für Beginn wählen">${CLOCK}</button></div></div><div><label for="f_end">Ende</label><div class="tpick"><input type="time" id="f_end" value="${e.end}" required><button type="button" class="tbtn" data-tp="f_end" aria-label="Uhrzeit für Ende wählen">${CLOCK}</button></div></div><div><label for="f_pause">Pause (Min.)</label><input type="number" inputmode="numeric" id="f_pause" min="0" step="5" value="${e.pause||0}"></div></div>`
      :`<div class="grid g2"><div><label for="f_hours">Stunden pro Tag</label><input type="number" inputmode="decimal" step="0.01" id="f_hours" value="${e.hours??s.dailySoll}"></div><div><label for="f_reason">Grund</label><input id="f_reason" value="${esc(e.reason||(e.type==='Urlaub'?'Ganzer Tag':''))}"></div></div>`}
     ${work?`<div role="group" aria-label="Bereich" class="areabox" id="f_area">${areaHtml()}</div>`:''}
     ${work?`<div role="group" aria-label="Rufbereitschaft an diesem Tag"><label>Rufbereitschaft an diesem Tag (höchstens eine Auswahl)</label>
@@ -1132,6 +1172,7 @@ function editEntry(e){
       else el.textContent='';};
     F.querySelectorAll('input').forEach(i=>i.oninput=upd);
     F.querySelectorAll('#f_start,#f_end').forEach(i=>i.addEventListener('input',()=>{timesTouched=true}));
+    F.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{if(tpEl&&tpEl.parentNode===b.parentNode){tpClose();return} tpOpen(b.dataset.tp)});
     const fd=F.querySelector('#f_date'); if(fd&&isNew) fd.addEventListener('change',()=>{if(e.type!=='Arbeit'||timesTouched)return;
       e.date=fd.value||e.date; suggestTimes(); const a=F.querySelector('#f_start'),b=F.querySelector('#f_end'); if(a)a.value=e.start; if(b)b.value=e.end; upd()});
     upd();
