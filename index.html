@@ -1058,6 +1058,15 @@ function downloadCsv(list,name){
 function editEntry(e){
   const s=DB.settings; const isNew=!e;
   e=e?{...e}:{id:uid(),date:selDate,type:'Arbeit',start:s.defaultStart,end:s.defaultEnd,pause:s.defaultPause,note:''};
+  // Neuer Eintrag (Vorgabe vom 24.11.2026): Gibt es am Tag schon Arbeitseinträge, beginnt der neue am spätesten Ende davon.
+  // Das Ende bleibt der Vorschlag aus den Einstellungen; liegt der nicht danach, eine Stunde nach Beginn (höchstens 23:59).
+  // Solange Beginn/Ende nicht von Hand geändert wurden, passt sich der Vorschlag beim Wechsel des Datums an.
+  let timesTouched=false;
+  const suggestTimes=()=>{const ends=DB.entries.filter(x=>x.type==='Arbeit'&&x.date===e.date&&x.id!==e.id&&x.start&&x.end&&x.end>x.start).map(x=>x.end).sort();
+    if(!ends.length){e.start=s.defaultStart;e.end=s.defaultEnd;return}
+    const st=ends[ends.length-1], a=toMin(st); e.start=st;
+    e.end=toMin(s.defaultEnd)>a?s.defaultEnd:(m=>pad(Math.floor(m/60))+':'+pad(m%60))(Math.min(a+60,1439))};
+  if(isNew) suggestTimes();
   const origDate=e.date; let rb=rbOf(e.date); let ackPause=false; let area=isNew?'':areaOf(e.id); let code=isNew?'':codeOf(e.id);
   // Bereich-Kasten: ist Büro oder Touren gewählt, verschwindet das andere und die passende Unterauswahl erscheint
   const areaHtml=()=>`<label>Bereich <span class="req">${area?'':'(Pflicht – bitte eins auswählen)'}</span></label>
@@ -1121,7 +1130,11 @@ function editEntry(e){
       if(e.type==='Arbeit'&&e.start&&e.end) el.textContent=`= ${fmt(hours(e))} Stunden`;
       else if(isNew&&e._to&&e._to>e.date){let n=0;for(let d=parseIso(e.date);iso(d)<=e._to;d.setDate(d.getDate()+1))if(isWorkday(d))n++;el.textContent=`${n} Arbeitstage werden eingetragen`}
       else el.textContent='';};
-    F.querySelectorAll('input').forEach(i=>i.oninput=upd); upd();
+    F.querySelectorAll('input').forEach(i=>i.oninput=upd);
+    F.querySelectorAll('#f_start,#f_end').forEach(i=>i.addEventListener('input',()=>{timesTouched=true}));
+    const fd=F.querySelector('#f_date'); if(fd&&isNew) fd.addEventListener('change',()=>{if(e.type!=='Arbeit'||timesTouched)return;
+      e.date=fd.value||e.date; suggestTimes(); const a=F.querySelector('#f_start'),b=F.querySelector('#f_end'); if(a)a.value=e.start; if(b)b.value=e.end; upd()});
+    upd();
   };
   const read=()=>{const v=id=>{const el=F.querySelector('#'+id);return el?el.value:undefined};
     e.date=v('f_date')||e.date; const n=v('f_note'); if(n!==undefined)e.note=n;
