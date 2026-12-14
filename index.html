@@ -1256,7 +1256,37 @@ async function boot(user){
   if(!had) M.innerHTML=topBar('Zeiterfassung')+'<div class="wrap"><div class="empty">Daten werden geladen…</div></div>';
   await refresh(false);
 }
+// Wächter: Antwortet der Anmeldedienst beim Start nicht, bleibt die Seite sonst leer.
+// Dann Hinweis zeigen und regelmäßig prüfen, ob der Server wieder da ist.
+let authSeen=false, waitTimer=null;
+function vServerWait(){
+  if(authSeen) return;
+  let n=15, tries=0;
+  R.innerHTML=`<div class="login"><div class="box" style="text-align:center"><img src="icon.svg" alt=""><h1>Zeiterfassung</h1>
+   <div class="card"><p style="margin:0 0 6px"><b>Server nicht erreichbar</b></p>
+   <p class="muted" style="margin:0">Die Daten liegen auf einem Server, der gerade nicht antwortet. Die App versucht es automatisch weiter.</p>
+   <div class="msg" id="sw">Neuer Versuch in ${n} Sek. …</div>
+   <button class="btn pri" id="swb" style="width:100%;min-height:46px;margin-top:8px">Jetzt erneut versuchen</button></div></div></div>`;
+  const sw=document.getElementById('sw');
+  const check=async()=>{
+    if(authSeen) return;
+    tries++; sw.textContent='Verbindung wird geprüft …';
+    let ok=false;
+    try{ ok=(await fetch(SB_URL+'/auth/v1/health',{headers:{apikey:SB_KEY},cache:'no-store'})).ok }catch(e){}
+    if(authSeen) return;
+    if(ok){ sw.textContent='Server ist wieder da – App wird neu geladen …';
+      let last=0; try{last=+sessionStorage.getItem('zeSrvReload')||0}catch(e){}
+      if(Date.now()-last>60000){ try{sessionStorage.setItem('zeSrvReload',String(Date.now()))}catch(e){} location.reload(); return; } }
+    n=Math.min(60,15+tries*5); tick();
+  };
+  const tick=()=>{ clearInterval(waitTimer); let s=n; sw.textContent=`Neuer Versuch in ${s} Sek. …`;
+    waitTimer=setInterval(()=>{ if(authSeen){clearInterval(waitTimer);return} s--; if(s<=0){clearInterval(waitTimer);check()} else sw.textContent=`Neuer Versuch in ${s} Sek. …`; },1000); };
+  document.getElementById('swb').onclick=()=>location.reload();
+  tick();
+}
+setTimeout(vServerWait,8000);
 sb.auth.onAuthStateChange((event,session)=>{
+  authSeen=true; clearInterval(waitTimer);
   setTimeout(()=>{ // außerhalb des Auth-Callbacks weiterarbeiten
     if(event==='PASSWORD_RECOVERY'&&session){boot(session.user).then(()=>passwordDialog(true));return}
     if(session&&session.user) boot(session.user);
