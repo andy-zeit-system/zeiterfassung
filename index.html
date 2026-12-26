@@ -641,7 +641,7 @@ function entryHtml(e){
   const line=e.type==='Arbeit'?`${e.start} – ${e.end}${e.pause?' · Pause '+pauseLbl(e.pause):''}`:(e.reason||'Ganzer Tag');
   return `<button class="entry ${e.type}" data-id="${esc(e.id)}"><span class="stripe"></span><span class="body"><div class="t">${e.type}${e.type==='Arbeit'&&areaOf(e.id)?`<span class="tag area ${areaOf(e.id)}">${areaLabel(areaOf(e.id))}${codeOf(e.id)?' · '+esc(codeLabel(areaOf(e.id),codeOf(e.id))):''}</span>`:''}${e.type==='Arbeit'&&sfName(e.date)?`<span class="tag">${esc(sfName(e.date))}</span>`:''}</div><div class="s num">${esc(line)}</div>${e.note?`<div class="note">${esc(e.note)}</div>`:''}</span><span class="h num">${fmt(hours(e))} h</span></button>`;
 }
-const holidayHtml=d=>`<div class="entry Feiertag"><span class="stripe"></span><span class="body"><div class="t">Feiertag</div><div class="s">${esc(isHoliday(d))}</div></span><span class="h num">${DB.settings.holidayPaid?fmt(DB.settings.dailySoll)+' h':'frei'}</span></div>`;
+const holidayHtml=d=>`<div class="entry Feiertag"><span class="stripe"></span><span class="body"><div class="t">Feiertag</div><div class="s">${esc(isHoliday(d))}</div></span><span class="h num">${DB.settings.holidayPaid?fmt(DB.settings.dailySoll)+' h':''}</span></div>`;
 // Urlaub/Krankheit zu Blöcken bündeln (Vorgabe vom 12.11.2026): Tage gehören zusammen, wenn dazwischen nur Samstag, Sonntag oder Feiertage liegen.
 function absGroups(list){const a=list.slice().sort((x,y)=>x.date.localeCompare(y.date)),gs=[];
   a.forEach(e=>{const g=gs[gs.length-1];if(g){let ok=true;const d=parseIso(g[g.length-1].date);d.setDate(d.getDate()+1);
