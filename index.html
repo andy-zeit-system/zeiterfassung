@@ -711,7 +711,7 @@ function vZeit(){
     <div class="weeksum num"><span>${partial?`Woche bis heute: ${fmt(wist)} von ${fmt(wsoll)} Std.`:`Woche: ${fmt(wsum)} von ${fmt(wsoll)} Std.`}</span><span class="${wist-wsoll>=0?'pos':'behind'}">${fmtS(wist-wsoll)}</span></div>
     <div class="sec"><span>${dlong(selDate)}${hol?' · '+esc(hol):''}${rbHead(selDate)}</span><span class="num">${list.length?fmt(sum)+' Std.':''}</span></div>
     ${hol&&!list.length&&st.workdays.includes(sd.getDay())?holidayHtml(selDate):''}
-    ${list.map(entryHtml).join('')||(hol?'':`<div class="empty">Noch kein Eintrag an diesem Tag.<br><br><button class="btn pri" id="add2">${IC.plus} Eintrag hinzufügen</button></div>`)}
+    ${list.map(entryHtml).join('')||`<div class="empty">Noch kein Eintrag an diesem Tag.<br><br><button class="btn pri" id="add2">${IC.plus} Eintrag hinzufügen</button></div>`}
    </div>`;
   M.querySelectorAll('.day').forEach(el=>el.onclick=()=>{selDate=el.dataset.d;render()});
   const shift=n=>{const d=parseIso(selDate);d.setDate(d.getDate()+n);selDate=iso(d);render()};
