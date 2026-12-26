@@ -1172,7 +1172,8 @@ function editEntry(e){
       else el.textContent='';};
     F.querySelectorAll('input').forEach(i=>i.oninput=upd);
     // Zahlenfelder: beim Antippen den Inhalt markieren, damit man direkt überschreiben kann (kein manuelles Löschen nötig)
-    F.querySelectorAll('input[type=number]').forEach(i=>i.addEventListener('focus',()=>setTimeout(()=>{try{i.select()}catch(x){}},0)));
+    // Steht nur eine 0 drin (z. B. auf Android), wird das Feld beim Antippen geleert.
+    F.querySelectorAll('input[type=number]').forEach(i=>i.addEventListener('focus',()=>{if(i.value!==''&&+i.value===0)i.value='';setTimeout(()=>{try{i.select()}catch(x){}},0)}));
     F.querySelectorAll('#f_start,#f_end').forEach(i=>i.addEventListener('input',()=>{timesTouched=true}));
     F.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{if(tpEl&&tpEl.parentNode===b.parentNode){tpClose();return} tpOpen(b.dataset.tp)});
     const fd=F.querySelector('#f_date'); if(fd&&isNew) fd.addEventListener('change',()=>{if(e.type!=='Arbeit'||timesTouched)return;
