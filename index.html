@@ -1147,7 +1147,7 @@ function editEntry(e){
     <div class="seg">${['Arbeit','Urlaub','Krankheit'].map(t=>`<button type="button" data-t="${t}" class="${e.type===t?'on':''}">${t}</button>`).join('')}</div>
     <div class="grid ${!work&&isNew?'g2':''}"><div><label for="f_date">${work||!isNew?'Datum':'Von'}</label><input type="date" id="f_date" value="${e.date}" required></div>
      ${!work&&isNew?`<div><label for="f_to">Bis</label><input type="date" id="f_to" value="${e._to||e.date}"></div>`:''}</div>
-    ${work?`<div class="grid g3"><div><label for="f_start">Beginn</label><div class="tpick"><input type="time" id="f_start" value="${e.start}" required><button type="button" class="tbtn" data-tp="f_start" aria-label="Uhrzeit für Beginn wählen">${CLOCK}</button></div></div><div><label for="f_end">Ende</label><div class="tpick"><input type="time" id="f_end" value="${e.end}" required><button type="button" class="tbtn" data-tp="f_end" aria-label="Uhrzeit für Ende wählen">${CLOCK}</button></div></div><div><label for="f_pause">Pause (Min.)</label><input type="number" inputmode="numeric" id="f_pause" min="0" step="5" value="${e.pause||0}"></div></div>`
+    ${work?`<div class="grid g3"><div><label for="f_start">Beginn</label><div class="tpick"><input type="time" id="f_start" value="${e.start}" required><button type="button" class="tbtn" data-tp="f_start" aria-label="Uhrzeit für Beginn wählen">${CLOCK}</button></div></div><div><label for="f_end">Ende</label><div class="tpick"><input type="time" id="f_end" value="${e.end}" required><button type="button" class="tbtn" data-tp="f_end" aria-label="Uhrzeit für Ende wählen">${CLOCK}</button></div></div><div><label for="f_pause">Pause (Min.)</label><input type="number" inputmode="numeric" id="f_pause" min="0" step="5" placeholder="0" value="${e.pause||''}"></div></div>`
      :`<div class="grid g2"><div><label for="f_hours">Stunden pro Tag</label><input type="number" inputmode="decimal" step="0.01" id="f_hours" value="${e.hours??s.dailySoll}"></div><div><label for="f_reason">Grund</label><input id="f_reason" value="${esc(e.reason||(e.type==='Urlaub'?'Ganzer Tag':''))}"></div></div>`}
     ${work?`<div role="group" aria-label="Bereich" class="areabox" id="f_area">${areaHtml()}</div>`:''}
     ${work?`<div role="group" aria-label="Rufbereitschaft an diesem Tag"><label>Rufbereitschaft an diesem Tag (höchstens eine Auswahl)</label>
@@ -1171,6 +1171,8 @@ function editEntry(e){
       else if(isNew&&e._to&&e._to>e.date){let n=0;for(let d=parseIso(e.date);iso(d)<=e._to;d.setDate(d.getDate()+1))if(isWorkday(d))n++;el.textContent=`${n} Arbeitstage werden eingetragen`}
       else el.textContent='';};
     F.querySelectorAll('input').forEach(i=>i.oninput=upd);
+    // Zahlenfelder: beim Antippen den Inhalt markieren, damit man direkt überschreiben kann (kein manuelles Löschen nötig)
+    F.querySelectorAll('input[type=number]').forEach(i=>i.addEventListener('focus',()=>setTimeout(()=>{try{i.select()}catch(x){}},0)));
     F.querySelectorAll('#f_start,#f_end').forEach(i=>i.addEventListener('input',()=>{timesTouched=true}));
     F.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{if(tpEl&&tpEl.parentNode===b.parentNode){tpClose();return} tpOpen(b.dataset.tp)});
     const fd=F.querySelector('#f_date'); if(fd&&isNew) fd.addEventListener('change',()=>{if(e.type!=='Arbeit'||timesTouched)return;
